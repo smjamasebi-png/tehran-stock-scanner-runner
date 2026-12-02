@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tehran Scanner Report Decryptor</title>
+<style>
+body{font:16px system-ui,sans-serif;max-width:680px;margin:32px auto;padding:0 16px;line-height:1.5}
+input,button{font:inherit;margin:8px 0;padding:10px;max-width:100%}
+button{cursor:pointer}#status{white-space:pre-wrap}
+</style>
+</head>
+<body>
+<h2>Tehran Scanner – Local Report Decryptor</h2>
+<p>This page decrypts the report on this device. The selected file and key are not uploaded anywhere.</p>
+<label>Encrypted .tse file<br><input id="file" type="file" accept=".tse,application/octet-stream"></label><br>
+<label>Encryption key<br><input id="key" type="password" autocomplete="off" minlength="32" style="width:100%"></label><br>
+<button id="go">Decrypt and save ZIP</button>
+<p id="status" role="status"></p>
+<script>
+const status=document.getElementById('status');
+document.getElementById('go').addEventListener('click',async()=>{
+  const file=document.getElementById('file').files[0];
+  const secret=document.getElementById('key').value;
+  try{
+    if(!file) throw new Error('Choose the encrypted .tse file first.');
+    if(secret.length<32) throw new Error('The key must contain at least 32 characters.');
+    status.textContent='Decrypting locally…';
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    if(bytes.length<32 || String.fromCharCode(...bytes.slice(0,4))!=='TSE1') throw new Error('Invalid .tse file.');
+    const enc=new TextEncoder();
+    const digest=await crypto.subtle.digest('SHA-256',enc.encode(secret));
+    const cryptoKey=await crypto.subtle.importKey('raw',digest,{name:'AES-GCM'},false,['decrypt']);
+    const nonce=bytes.slice(4,16), ciphertext=bytes.slice(16);
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:nonce,additionalData:enc.encode('TSE1'),tagLength:128},cryptoKey,ciphertext);
+    const blob=new Blob([plain],{type:'application/zip'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download='tehran-scanner-reports.zip';a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    status.textContent='Decryption successful. The ZIP file has been saved to your Downloads folder. Extract it with your phone’s file manager.';
+  }catch(e){status.textContent='Could not decrypt: '+(e.message||'Check the file and key.');}
+});
+</script>
+</body>
+</html>
