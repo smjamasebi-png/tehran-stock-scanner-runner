@@ -2,6 +2,9 @@ name: Private Tehran Scanner Runner
 
 on:
   workflow_dispatch:
+  schedule:
+    # Tehran market days: Saturday through Wednesday, 12:45 Tehran time (09:15 UTC)
+    - cron: '15 9 * * 0-3,6'
 
 permissions:
   contents: read
