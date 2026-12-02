@@ -57,11 +57,12 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          test -n "$REPORT_ENCRYPTION_KEY"
           python -u -X faulthandler scanner.py > "$RUNNER_TEMP/scanner-private.log" 2>&1
 
       - name: Encrypt reports
         if: always()
+        env:
+          REPORT_ENCRYPTION_KEY: ${{ secrets.REPORT_ENCRYPTION_KEY }}
         run: |
           set -Eeuo pipefail
           if [ -d private-scanner/reports ] && [ "$(find private-scanner/reports -type f | wc -l)" -gt 0 ]; then
